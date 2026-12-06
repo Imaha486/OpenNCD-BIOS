@@ -85,6 +85,12 @@
         .equ    GR_TMR,         PV_BASE+0xF7
         .equ    GR_MSF,         PV_BASE+0xF8    | next sector wanted
         .equ    DIR_NODISC,     PV_BASE+0xFC
+        .equ    GS_ON,          PV_BASE+0x0A    | a game's loading screen data is in use
+        .equ    GS_FIXPOS,      PV_BASE+0x0C    | text tile bytes it replaced: first,
+        .equ    GS_FIXLEN,      PV_BASE+0x0E    | count
+        .equ    GS_TABLE,       0x120002        | { id.l, pointer.l } ... 0xFFFFFFFF
+        .equ    GS_FIXSAVE,     0x115E06        | text tile bytes 0..0x5FFF
+        .equ    GS_PALSAVE,     0x11BE06        | palettes 0..15
         .equ    DEFER_N,        PV_BASE+0xCF
         .equ    DEFER_LIST,     PV_BASE+0xD0    | up to 8 entry pointers
 
@@ -1253,7 +1259,15 @@ lle_load_table:
         beq     4f
         tst.b   LS_ACTIVE               | already up during the first boot
         bne     4f
-        bsr     ls_begin
+        move.l  (0x11C80C).l,d0         | the game installed its own progress
+        beq     32f                     | routine: it has drawn a screen of
+        cmp.l   #load_screen_progress,d0 | its own, ours stays away
+        beq     32f
+        move.b  #1,LS_ACTIVE
+        moveq   #3,d7
+        bsr     gs_begin
+        bra     4f
+32:     bsr     ls_begin
         moveq   #2,d7                   | remember to take it down again
 4:
         | pass 2: load
@@ -1265,7 +1279,10 @@ lle_load_table:
         cmp.b   #FT_FIX,d0              | the loading screen borrows the text
         bne     6f                      | tiles: load those when it is gone
         tst.b   LS_ACTIVE
+        bmi     51f
+        tst.b   GS_ON                   | (or the game's screen data)
         beq     6f
+51:
         moveq   #0,d0
         move.b  DEFER_N,d0
         cmp.w   #8,d0
@@ -1280,7 +1297,11 @@ lle_load_table:
         cmpa.l  #CD_FILE_TABLE+32*32,a2
         bcs     5b
 8:
-        cmp.b   #2,d7
+        cmp.b   #3,d7
+        bne     81f
+        clr.b   LS_ACTIVE
+        bsr     gs_end
+81:     cmp.b   #2,d7
         bne     9f
         bsr     ls_end
 9:      tst.b   LS_ACTIVE               | still up (first boot): the caller
@@ -1472,6 +1493,133 @@ ls_end:
         movem.l (sp)+,d0-d3/a0-a2
         rts
 
+| A game with its own loading screen can leave data for it at 0x120000:
+| a non-zero word, then a table of { id, pointer } pairs ending with
+| 0xFFFFFFFF.
+|   id 1 -> { window offset.l, bytes.l, text tiles }   shown while loading
+|   id 2 -> { palette number.w, 16 colours }
+| The tiles and palettes they replace are put back when the load is over.
+| Other ids are left alone.
+gs_begin:
+        movem.l d0-d3/a0-a3,-(sp)
+        clr.b   GS_ON
+        clr.w   GS_FIXLEN
+        tst.w   (0x120000).l
+        beq     gb_out
+        lea     (GS_TABLE).l,a0         | is this really such a table?
+        moveq   #31,d2
+1:      move.l  (a0)+,d0
+        move.l  (a0)+,d1
+        cmp.l   #0xFFFFFFFF,d0
+        beq     2f
+        tst.l   d0
+        beq     gb_out
+        cmp.l   #8,d0
+        bhi     gb_out
+        btst    #0,d1
+        bne     gb_out
+        cmp.l   #0x100000,d1
+        bcs     gb_out
+        cmp.l   #0x200000-40,d1
+        bcc     gb_out
+        dbra    d2,1b
+        bra     gb_out
+2:      st      GS_ON
+        clr.w   DIR_COUNT               | the save areas lie over the
+        st      DIR_MORE                | directory cache: look on the disc
+        lea     PALETTES,a0
+        lea     (GS_PALSAVE).l,a1
+        move.w  #16*16-1,d0
+3:      move.w  (a0)+,(a1)+
+        dbra    d0,3b
+        lea     (GS_TABLE).l,a2
+4:      move.l  (a2)+,d0
+        move.l  (a2)+,d1
+        cmp.l   #0xFFFFFFFF,d0
+        beq     gb_out
+        movea.l d1,a0
+        cmp.l   #2,d0
+        bne     5f
+        moveq   #0,d0                   | a palette
+        move.w  (a0)+,d0
+        cmp.w   #16,d0
+        bcc     4b
+        lsl.w   #5,d0
+        lea     PALETTES,a1
+        adda.l  d0,a1
+        moveq   #15,d0
+41:     move.w  (a0)+,(a1)+
+        dbra    d0,41b
+        bra     4b
+5:      cmp.l   #1,d0
+        bne     4b
+        tst.w   GS_FIXLEN               | text tiles (one block)
+        bne     4b
+        move.l  (a0)+,d0
+        move.l  (a0)+,d1
+        btst    #0,d0
+        bne     4b
+        lsr.l   #1,d0                   | window offset -> byte
+        tst.l   d1
+        beq     4b
+        move.l  d0,d2
+        add.l   d1,d2
+        cmp.l   #0x6000,d2
+        bhi     4b
+        move.w  d0,GS_FIXPOS
+        move.w  d1,GS_FIXLEN
+        st      WIN_BUSY
+        move.b  #5,REG_TRANSAREA
+        move.b  d0,REG_BUSREQ_FIX
+        add.l   d0,d0
+        lea     UPLOAD_ZONE+1,a1
+        adda.l  d0,a1
+        lsr.l   #1,d0
+        lea     (GS_FIXSAVE).l,a3
+        adda.l  d0,a3
+        subq.w  #1,d1
+6:      move.b  (a1),(a3)+              | keep what is there
+        move.b  (a0)+,(a1)              | and put the game's tile in
+        addq.l  #2,a1
+        dbra    d1,6b
+        move.b  d0,REG_BUSREL_FIX
+        clr.b   WIN_BUSY
+        bra     4b
+gb_out: movem.l (sp)+,d0-d3/a0-a3
+        rts
+
+gs_end:
+        tst.b   GS_ON
+        beq     9f
+        movem.l d0-d1/a0-a1,-(sp)
+        clr.b   GS_ON
+        lea     (GS_PALSAVE).l,a0
+        lea     PALETTES,a1
+        move.w  #16*16-1,d0
+1:      move.w  (a0)+,(a1)+
+        dbra    d0,1b
+        moveq   #0,d1
+        move.w  GS_FIXLEN,d1
+        beq     3f
+        moveq   #0,d0
+        move.w  GS_FIXPOS,d0
+        lea     (GS_FIXSAVE).l,a0
+        adda.l  d0,a0
+        add.l   d0,d0
+        lea     UPLOAD_ZONE+1,a1
+        adda.l  d0,a1
+        st      WIN_BUSY
+        move.b  #5,REG_TRANSAREA
+        move.b  d0,REG_BUSREQ_FIX
+        subq.w  #1,d1
+2:      move.b  (a0)+,(a1)
+        addq.l  #2,a1
+        dbra    d1,2b
+        move.b  d0,REG_BUSREL_FIX
+        clr.b   WIN_BUSY
+3:      movem.l (sp)+,d0-d1/a0-a1
+9:      rts
+
 | progress bar from LD_DONE / LD_TOTAL
 ls_progress:
         tst.b   LS_ACTIVE
@@ -1489,7 +1637,28 @@ ls_progress:
         bls     2f
 1:      move.w  #0x80,d0
 2:      move.w  d0,CD_PROGRESS
+        move.l  LD_TOTAL,(0x10F694).l
+        cmp.b   #1,LS_ACTIVE
+        beq     3f
         bsr     load_screen_progress
+        bra     4f
+3:      movem.l d2-d7/a0-a6,-(sp)       | the game's routine.  It may use the
+        move.b  WIN_BUSY,d7             | transfer window itself: hand it over
+        beq     31f                     | closed and open it again afterwards
+        bsr     sink_close
+31:     move.w  d7,-(sp)
+        lea     (0x108000).l,a5
+        movea.l (0x11C80C).l,a0
+        jsr     (a0)
+        move.w  (sp)+,d7
+        tst.b   d7
+        beq     32f
+        moveq   #0,d0
+        move.b  SINK_TYPE,d0
+        move.l  SINK_POS,d1
+        bsr     sink_open
+32:     movem.l (sp)+,d2-d7/a0-a6
+4:
         movem.l (sp)+,d0-d1
 9:      rts
 

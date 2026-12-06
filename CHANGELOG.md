@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.7
+
+Found with Art of Fighting 3 (Ryuuko no Ken Gaiden), which showed text but no sprites in NeoRaine 1.4.3.
+
+- Fixed: file names of a `BIOSF_LOADFILE` / `BIOSF_LOADFILEX` list are now put into the file table in upper case, and `.OBJ` is turned into `.SPR`. This game writes its lists in lower case; emulators that load the files themselves did not find them, so the title logo and backgrounds were missing.
+- Fixed: `BIOSF_UPLOAD` in NeoRaine 1.4.3. That emulator performs the copy itself and expects the destination pointer to have been moved past the block already (except for sample memory, sample maps and zones with bit 4 set). The BIOS left it at the start, so the block went to the wrong place or was refused. The menu and character select of this game were black.
+- Fixed: `$10F6D9` is set to 1 when a load has finished. This game clears it before loading and waits for it; in hardware mode it stayed on a black picture after the character select.
+- Fixed: a game that has installed its own progress routine at `$11C80C` has its own loading screen. The BIOS no longer draws its text and bar over it (emulator-assisted modes), and in hardware mode it calls the game's routine for every sector instead of putting up its own screen.
+- New (hardware mode): loading screen data a game leaves at `$120000` is used for such a screen: text tiles (id 1) and palettes (id 2) are put in place for the duration of the load and what they replaced is restored afterwards. Without this the game's screen showed font characters where the portraits belong.
+- Changed: the loading screen hooks draw only when a screen was asked for (first boot, `BIOSF_LOADFILE`, or a game loader that set `$10FDDC`).
+- Fixed: two private variables shared one byte since 2.5 (no known effect).
+
 ## 2.6
 
 - Fixed: with Samurai Shodown RPG a progress bar could stay in the middle of the picture after a load (reported on a MAME-based system). The game's own loader calls the progress hook at `$11C80C` for every sector, also when it has not put up a loading screen, and the hook drew the bar regardless. In hardware mode it now draws only while a loading screen is up: the BIOS's own, or one the game announced in `$10FDDC`.

@@ -12,18 +12,18 @@ It is meant for emulators only. It has never been run on a real console.
 
 ## Status
 
-Version 2.6. The same 512 KB image works in two kinds of emulator and picks the right mode by itself:
+Version 2.7. The same 512 KB image works in two kinds of emulator and picks the right mode by itself:
 
 | Emulator | Mode | Result |
 |---|---|---|
-| MAME 0.264 (`neocdz`) | BIOS drives the CD hardware itself | 6 of 6 test games boot and play |
-| NeoCD libretro core (RetroArch) | BIOS drives the CD hardware itself | 6 of 6 test games boot; 3 played in depth |
-| NeoRaine 1.4.3 | Emulator loads files, BIOS provides services | 6 of 6 test games boot and play |
-| Raine 0.98 | Emulator loads files, BIOS provides services | 5 of 6 test games boot; attract mode and start button only (see the test record) |
+| MAME 0.264 (`neocdz`) | BIOS drives the CD hardware itself | 7 of 7 test games boot and play |
+| NeoCD libretro core (RetroArch) | BIOS drives the CD hardware itself | 7 of 7 test games boot; 4 played in depth |
+| NeoRaine 1.4.3 | Emulator loads files, BIOS provides services | 7 of 7 test games boot and play |
+| Raine 0.98 | Emulator loads files, BIOS provides services | 6 of 7 test games boot; attract mode and start button only (see the test record) |
 | FinalBurn Neo | BIOS drives the CD hardware itself | **Untested.** FBNeo only accepts BIOS files with known CRCs |
 | Real hardware | | **Not supported, never tried** |
 
-The six test games are Viewpoint, The King of Fighters '94, Flying Power Disc (Windjammers), Quiz King of Fighters, Twinkle Star Sprites and Shinsetsu Samurai Spirits Bushidou Retsuden (Samurai Shodown RPG). Nothing else has been tried, and none of them was played to the end. Details, including what "play" means for each cell and how CD audio was checked, are in [docs/TESTING.md](docs/TESTING.md).
+The seven test games are Viewpoint, The King of Fighters '94, Flying Power Disc (Windjammers), Quiz King of Fighters, Twinkle Star Sprites, Shinsetsu Samurai Spirits Bushidou Retsuden (Samurai Shodown RPG) and Art of Fighting 3. Nothing else has been tried, and none of them was played to the end. Details, including what "play" means for each cell and how CD audio was checked, are in [docs/TESTING.md](docs/TESTING.md).
 
 ## Getting it
 

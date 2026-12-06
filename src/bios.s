@@ -118,7 +118,7 @@
         .equ    MAGIC_HLE,      0x4F4E4344
         .equ    MAGIC_HL2,      0x4F4E4332
         .equ    MAGIC_LLE,      0x4F4E434C
-        .equ    PV_UPOLD,       PV_BASE+0xF5    | uploads are done by the emulator
+        .equ    PV_UPOLD,       PV_BASE+0xFD    | uploads are done by the emulator
 
 | memory card geometry (8 KiB battery RAM, one byte per odd address)
         .equ    CARD_DIR,       0x040           | 128 entries of 4 bytes
@@ -176,7 +176,7 @@ rom_start:
 | Identification
 |---------------------------------------------------------------------------
         .org    0x100
-        .ascii  "OpenNCD BIOS 2.6 - clean-room CD system ROM for emulators. "
+        .ascii  "OpenNCD BIOS 2.7 - clean-room CD system ROM for emulators. "
         .ascii  "Original work, contains no SNK code. "
         .balign 2
 
@@ -1041,7 +1041,18 @@ biosf_upload:
         bne     6f
         bsr     lle_upload
         bra     9f
-6:      move.w  d0,UPLOAD_ZONE          | the transfer engine does the copy
+| The emulator's transfer engine does the copy when the window is written.
+| It expects the destination pointer to be past the block already, except
+| for sample memory, sample maps and zones with bit 4 set.
+6:      btst    #4,d0
+        bne     7f
+        cmp.b   #4,d1
+        beq     7f
+        cmp.b   #5,d1
+        beq     7f
+        move.l  BIOS_UPSIZE,d1
+        add.l   d1,BIOS_UPDEST
+7:      move.w  d0,UPLOAD_ZONE
         clr.l   BIOS_UPSIZE
 9:      movem.l (sp)+,d0-d1/a0-a1
         rts
@@ -1082,10 +1093,26 @@ lc_batch:
         beq     4f
         tst.w   d1
         bmi     3b                      | over-long name: drop the excess
-        move.b  d0,(a2)+
+        cmp.b   #'a',d0                 | names go into the table in upper
+        bcs     31f                     | case: emulators that load the files
+        cmp.b   #'z',d0                 | themselves look them up as written
+        bhi     31f
+        sub.b   #0x20,d0
+31:     move.b  d0,(a2)+
         subq.w  #1,d1
         bra     3b
-4:      move.b  (a0)+,16(a1)            | bank
+4:      cmp.b   #'O',-3(a2)             | "name.OBJ" is the same as "name.SPR"
+        bne     41f
+        cmp.b   #'B',-2(a2)
+        bne     41f
+        cmp.b   #'J',-1(a2)
+        bne     41f
+        cmp.b   #'.',-4(a2)
+        bne     41f
+        move.b  #'S',-3(a2)
+        move.b  #'P',-2(a2)
+        move.b  #'R',-1(a2)
+41:     move.b  (a0)+,16(a1)            | bank
         move.l  a0,d0
         addq.l  #1,d0
         bclr    #0,d0
@@ -1117,6 +1144,7 @@ lc_batch:
         tst.b   (a0)                    | more files in the list?
         bne     lc_batch
 9:      move.b  #1,(0x10F6DB).l         | state games may look at afterwards
+        move.b  #1,(0x10F6D9).l         | "loading finished": some games wait for it
         move.b  #1,(0x10FEC4).l
         move.b  d0,REG_WATCHDOG
         movem.l (sp)+,d0-d7/a0-a6
@@ -1151,7 +1179,35 @@ ls_print:
         bra     1b
 2:      rts
 
+| Is a loading screen of ours wanted right now?  (Z set: no.)  The hooks
+| below are called by the BIOS, by emulators that load the files themselves
+| and by games with their own loader, also for loads that asked for no
+| screen.
+ls_wanted:
+        tst.l   (0x11C80C).l            | a game that installed its own
+        beq     0f                      | progress routine has its own screen
+        cmp.l   #load_screen_progress,(0x11C80C).l
+        beq     0f
+        cmp.w   d0,d0                   | Z set
+        rts
+0:      tst.b   PV_BOOTED               | first boot: always
+        beq     1f
+        tst.b   LS_ACTIVE               | our own screen is up
+        bne     2f
+        tst.b   PV_HLE
+        beq     3f
+        tst.b   BIOS_LOADANIM           | emulator: only if the call asked
+        rts
+3:      tst.b   (0x10FDDC).l            | game loader: only if it said so
+        rts
+1:      moveq   #1,d0
+2:      rts
+
 load_screen_init:
+        move.l  d0,-(sp)
+        bsr     ls_wanted
+        movem.l (sp)+,d0                | (keeps the flags)
+        beq     ls_rts
         movem.l d0-d2/a0,-(sp)
         move.w  #0x8000,PAL_BACKDROP
         move.w  #1,VRAM_MOD
@@ -1191,17 +1247,12 @@ ls_default_anim:
         .word   0x7000+38*32+27, 1, 1, 1, 30
         .word   0x0020
 
-| Games with their own loader call this for every sector, whether they have
-| put up a loading screen or not.  Only draw when one is showing: ours, the
-| emulator's, or one the game announced in 0x10FDDC.
 load_screen_progress:
-        tst.b   LS_ACTIVE
-        bne     1f
-        tst.b   PV_HLE
-        bne     1f
-        tst.b   (0x10FDDC).l
+        move.l  d0,-(sp)
+        bsr     ls_wanted
+        movem.l (sp)+,d0
         beq     9f
-1:      movem.l d0-d2/a0,-(sp)
+        movem.l d0-d2/a0,-(sp)
         moveq   #0,d0
         move.w  CD_PROGRESS,d0          | 0..0x80
         lsr.w   #2,d0
@@ -1233,6 +1284,10 @@ load_screen_anim:
         .ifdef  LS_BLANK
         rts
         .endif
+        move.l  d0,-(sp)
+        bsr     ls_wanted
+        movem.l (sp)+,d0
+        beq     ls_rts
         movem.l d0-d2/a0,-(sp)
         move.w  PV_ANIM,d0
         addq.w  #1,d0
@@ -1251,6 +1306,8 @@ load_screen_anim:
         dbra    d1,1b
         movem.l (sp)+,d0-d2/a0
         rts
+
+ls_rts: rts
 
 ls_text:
         .asciz  "LOADING"

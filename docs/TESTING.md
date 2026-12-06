@@ -105,9 +105,27 @@ Regression for 2.5: six games, Blue and Red, the 700-file disc and the self-test
 - `neocd_blank.bin`: the first load and the in-game loads of the same run show a black picture and take the same number of frames as the standard image (measured in 5-frame steps: Samurai Shodown RPG, The King of Fighters '94, Viewpoint).
 - Regression, both images: six games, Blue and Red, the 700-file disc and the self-test on the libretro core; The King of Fighters '94 to order select on NeoRaine 1.4.3. Standard image only: The King of Fighters '94 to team select on MAME 0.264. Raine 0.98 was not run.
 
+## Version 2.7 (Art of Fighting 3)
+
+From a disc image without audio tracks, so nothing here says anything about its music.
+
+| Emulator | 2.6 | 2.7 |
+|---|---|---|
+| NeoRaine 1.4.3 | Text layer only: no title logo, no backgrounds, black character select | Title, menu, character select, the game's own loading screen, a fight to its end |
+| NeoCD libretro core | Title and character select, then a black picture for good | The same, the game's loading screen and a fight through two rounds |
+| Raine 0.98 | not run | Title and menu (no further: the key for the A button is still unknown) |
+| MAME 0.264 | not run | Title, menu, character select, the game's loading screen, start of the fight |
+
+- The blank image was run with this game on NeoRaine 1.4.3 as far as the fight.
+- With an original BIOS in the libretro core the picture stays black during the load before the fight; with this BIOS the game's loading screen (portraits, NOW LOADING, bar) is shown there, as it is in NeoRaine. Which of the two a console shows is not known. In MAME that screen has a green column at the left and right edge.
+- Ids other than 1 and 2 in the loading screen data (this game has an id 4) are ignored.
+- In the fix for `BIOSF_UPLOAD` under NeoRaine 1.4.3 only sprite uploads were seen working. The other zones follow the same rule in the emulator but no test game uses them there.
+
+Regression for 2.7, both images: seven games, Blue and Red, the 700-file disc and the self-test on the libretro core. Standard image: The King of Fighters '94 to the first stage and Samurai Shodown RPG into the opening battle on NeoRaine 1.4.3; The King of Fighters '94 to team select on MAME 0.264.
+
 ## Not tested
 
-- Any game other than the six above
+- Any game other than the seven above
 - Any game through to its ending
 - Raine versions between NeoRaine 1.4.3 and 0.98
 - FinalBurn Neo
@@ -221,9 +239,27 @@ Raine 0.98（64 ビット Windows 版を Wine 上で実行）で、メニュー�
 - `neocd_blank.bin`: 同じ実行で、最初のロードもゲーム中のロードも黒い画面になり、かかるフレーム数は通常版と同じでした（5 フレーム刻みで計測。武士道烈伝、ザ・キング・オブ・ファイターズ'94、ビューポイント）。
 - 回帰確認（両方のイメージ）: libretro コアでゲーム 6 本、Blue and Red、700 ファイルのディスク、自己テスト。NeoRaine 1.4.3 でザ・キング・オブ・ファイターズ'94 を順番選択まで。通常版のみ: MAME 0.264 でザ・キング・オブ・ファイターズ'94 をチーム選択まで。Raine 0.98 は実行していません。
 
+## バージョン 2.7（龍虎の拳 外伝）
+
+音声トラックを含まないディスクイメージで確認したため、BGM については何も確かめていません。
+
+| エミュレータ | 2.6 | 2.7 |
+|---|---|---|
+| NeoRaine 1.4.3 | 文字の層だけ表示。タイトルロゴも背景も出ず、キャラクター選択は真っ黒 | タイトル、メニュー、キャラクター選択、ゲーム自前のロード画面、対戦を決着まで |
+| NeoCD libretro コア | タイトルとキャラクター選択の後、真っ黒のまま | 同じ範囲に加え、ゲーム自前のロード画面、対戦を 2 ラウンド |
+| Raine 0.98 | 未実行 | タイトルとメニューまで（A ボタンに当たるキーが分からず、その先は未確認） |
+| MAME 0.264 | 未実行 | タイトル、メニュー、キャラクター選択、ゲーム自前のロード画面、対戦の開始まで |
+
+- ブランク版も、NeoRaine 1.4.3 でこのゲームを対戦まで動かしました。
+- libretro コアに純正 BIOS を入れた場合、対戦前のロード中は画面が真っ黒のままです。この BIOS では、NeoRaine と同じく、ゲーム自前のロード画面（顔グラフィック、NOW LOADING、バー）が出ます。実機がどちらなのかは分かっていません。MAME ではこの画面の左右の端に緑の縦線が出ます。
+- ロード画面用データのうち、id 1 と 2 以外（このゲームには id 4 があります）は無視しています。
+- NeoRaine 1.4.3 での `BIOSF_UPLOAD` の修正は、スプライトの転送でだけ動作を確認しています。ほかの領域もエミュレータ側の規則は同じですが、そこを使うテストゲームがありません。
+
+2.7 の回帰確認（両方のイメージ）: libretro コアでゲーム 7 本、Blue and Red、700 ファイルのディスク、自己テスト。通常版: NeoRaine 1.4.3 でザ・キング・オブ・ファイターズ'94 を最初のステージまで、武士道烈伝を冒頭の戦闘まで。MAME 0.264 でザ・キング・オブ・ファイターズ'94 をチーム選択まで。
+
 ## 未検証
 
-- 上の 6 本以外のゲーム
+- 上の 7 本以外のゲーム
 - 各ゲームのエンディングまでの通しプレイ
 - NeoRaine 1.4.3 と 0.98 の間の Raine
 - FinalBurn Neo

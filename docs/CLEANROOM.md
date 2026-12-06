@@ -9,9 +9,9 @@ OpenNCD BIOS was written from four kinds of source, and nothing else:
 1. The public documentation on the [NeoGeo Development Wiki](https://wiki.neogeodev.org/): BIOS calls, BIOS RAM locations, the program header, the memory card format, memory mapped registers, the CD file types.
 2. The hardware behaviour written down in open-source emulators: MAME, FinalBurn Neo, the NeoCD libretro core and Raine. These say what a register does when it is written. They do not contain the BIOS.
    - Since version 2.1 this includes the comments in the NeoCD core's own high-level BIOS replacement (`hlebios.cpp`). Its authors record what they saw a console do from the outside: which RAM bytes hold which values, and what a call leaves behind. Only such game-visible facts were taken from it (for example the heartbeat at `$10FE84`, the counter at `$10F749`, and that a posted CD audio request is cleared). No code was taken.
-3. The behaviour of NeoRaine 1.4.3 itself, which expects certain routines at fixed ROM addresses.
+3. The behaviour of NeoRaine 1.4.3 itself, which expects certain routines at fixed ROM addresses. NeoRaine is distributed as a program without matching source, so where the source of later Raine versions did not settle a question, the emulator's own program was examined (for 2.7: what its upload handler expects in the destination pointer). That is the emulator, not a BIOS.
 4. Observation of how the test games call the BIOS and which ROM addresses they read.
-   - Since version 2.5 this includes reading the code of a game's own file loader (`EXT_SYS.PRG` of Samurai Shodown RPG). That loader is part of the game, not of the BIOS. It shows which RAM locations it fills in, which it waits on and where it expects a sector to appear; the BIOS side of that exchange was then written to fit. The sector buffer address `$111204` and the countdown at `$10F688` are also noted in a comment in MAME's `neogeocd.cpp`.
+   - Since version 2.5 this includes reading the code of a game's own file loader (`EXT_SYS.PRG` of Samurai Shodown RPG). That loader is part of the game, not of the BIOS. It shows which RAM locations it fills in, which it waits on and where it expects a sector to appear; the BIOS side of that exchange was then written to fit. The sector buffer address `$111204` and the countdown at `$10F688` are also noted in a comment in MAME's `neogeocd.cpp`. For 2.7 the layout of the loading screen data at `$120000` was taken the same way: from the part of that loader which reads such data, and from the data and the progress routine Art of Fighting 3 loads for its own screen.
 
 ## What was not done
 
@@ -22,13 +22,13 @@ The original BIOS images were **never disassembled, traced or copied from**. The
 
 ## Where the image matches an original ROM, and why
 
-Run `tools/similarity_check.py` against your own reference ROM to reproduce this. For version 2.5, against the two reference images available to the author:
+Run `tools/similarity_check.py` against your own reference ROM to reproduce this. For version 2.7, against the two reference images available to the author:
 
 | Measure | Result |
 |---|---|
-| Code bytes in use (tables excluded) | 8,455 |
-| Bytes equal at the same offset | 73 at most |
-| Runs of 12 or more bytes that also occur anywhere in the reference | 26 at most |
+| Code bytes in use (tables excluded) | 9,077 |
+| Bytes equal at the same offset | 89 at most |
+| Runs of 12 or more bytes that also occur anywhere in the reference | 28 at most |
 
 The shared runs fall into these groups:
 
@@ -66,9 +66,9 @@ OpenNCD BIOS は、次の 4 種類の情報だけをもとに書いています�
 1. [NeoGeo Development Wiki](https://wiki.neogeodev.org/) の公開仕様。BIOS コール、BIOS が使う RAM、プログラムヘッダ、メモリーカード形式、メモリマップトレジスタ、CD のファイル種別など。
 2. オープンソースのエミュレータ（MAME、FinalBurn Neo、NeoCD libretro コア、Raine）のソースに書かれたハードウェアの挙動。「このレジスタに書くと何が起きるか」が書かれているもので、BIOS そのものは含まれていません。
    - バージョン 2.1 からは、NeoCD コアが内蔵する独自の BIOS 代替実装（`hlebios.cpp`）のコメントも参照しています。そこには、本体を外から観察して分かったこと（RAM のどのバイトにどんな値が入るか、あるコールの後に何が残るか）が書かれています。そこから採ったのは、ゲームから見える事実だけです（`$10FE84` のハートビート、`$10F749` のカウンタ、Z80 RAM に置かれた CD-DA 要求が消去されること、など）。コードは採っていません。
-3. NeoRaine 1.4.3 本体の挙動。このエミュレータは ROM の決まった番地に特定のルーチンがあることを前提にしています。
+3. NeoRaine 1.4.3 本体の挙動。このエミュレータは ROM の決まった番地に特定のルーチンがあることを前提にしています。NeoRaine は対応するソースなしで配布されているため、後の Raine のソースで分からない点は、エミュレータ本体のプログラムを調べました（2.7 では、アップロード処理が転送先ポインタに何を期待しているか）。調べたのはエミュレータであって、BIOS ではありません。
 4. テストしたゲームが BIOS をどう呼び、ROM のどの番地を読むかの観察。
-   - バージョン 2.5 からは、ゲームが自前で持つファイルローダー（武士道烈伝の `EXT_SYS.PRG`）のコードを読むことも含みます。このローダーはゲームの一部であり、BIOS ではありません。そこから分かるのは、ローダーが RAM のどこに値を入れ、どこを待ち、セクタがどこに現れると期待しているかです。BIOS 側の動作は、それに合うように新しく書きました。セクタバッファの番地 `$111204` と `$10F688` のカウントダウンは、MAME の `neogeocd.cpp` のコメントにも書かれています。
+   - バージョン 2.5 からは、ゲームが自前で持つファイルローダー（武士道烈伝の `EXT_SYS.PRG`）のコードを読むことも含みます。このローダーはゲームの一部であり、BIOS ではありません。そこから分かるのは、ローダーが RAM のどこに値を入れ、どこを待ち、セクタがどこに現れると期待しているかです。BIOS 側の動作は、それに合うように新しく書きました。セクタバッファの番地 `$111204` と `$10F688` のカウントダウンは、MAME の `neogeocd.cpp` のコメントにも書かれています。2.7 で実装した `$120000` のロード画面用データの形式も同じ方法で調べました。このローダーの中でそのデータを読んでいる部分と、龍虎の拳 外伝が自前の画面用に読み込むデータおよび進捗ルーチンが根拠です。
 
 ## やっていないこと
 
@@ -79,13 +79,13 @@ OpenNCD BIOS は、次の 4 種類の情報だけをもとに書いています�
 
 ## 純正 ROM と一致する箇所とその理由
 
-`tools/similarity_check.py` に手元の参照 ROM を与えれば、同じ検査を再現できます。バージョン 2.5 を、作者の手元にある 2 つの参照イメージと比べた結果は次のとおりです。
+`tools/similarity_check.py` に手元の参照 ROM を与えれば、同じ検査を再現できます。バージョン 2.7 を、作者の手元にある 2 つの参照イメージと比べた結果は次のとおりです。
 
 | 項目 | 結果 |
 |---|---|
-| 使用中のコードのバイト数（数表を除く） | 8,455 |
-| 同じ番地で一致するバイト数 | 最大 73 |
-| 参照側のどこかにも現れる 12 バイト以上の並び | 最大 26 か所 |
+| 使用中のコードのバイト数（数表を除く） | 9,077 |
+| 同じ番地で一致するバイト数 | 最大 89 |
+| 参照側のどこかにも現れる 12 バイト以上の並び | 最大 28 か所 |
 
 共通の並びの内訳は次のとおりです。
 
