@@ -91,6 +91,7 @@
         .equ    GS_TABLE,       0x120002        | { id.l, pointer.l } ... 0xFFFFFFFF
         .equ    GS_FIXSAVE,     0x115E06        | text tile bytes 0..0x5FFF
         .equ    GS_PALSAVE,     0x11BE06        | palettes 0..15
+        .equ    GS_MAPSAVE,     0x112800        | text map, 40 * 32 words
         .equ    DEFER_N,        PV_BASE+0xCF
         .equ    DEFER_LIST,     PV_BASE+0xD0    | up to 8 entry pointers
 
@@ -1527,6 +1528,15 @@ gs_begin:
 2:      st      GS_ON
         clr.w   DIR_COUNT               | the save areas lie over the
         st      DIR_MORE                | directory cache: look on the disc
+        move.w  VRAM_MOD,d1             | keep the text map as the game left
+        move.w  #0x7000,d0              | it before the load (the game draws
+        lea     (GS_MAPSAVE).l,a1       | its screen from its progress
+        move.w  #40*32-1,d2             | routine)
+21:     move.w  d0,VRAM_ADDR
+        move.w  VRAM_RW,(a1)+
+        addq.w  #1,d0
+        dbra    d2,21b
+        move.w  d1,VRAM_MOD
         lea     PALETTES,a0
         lea     (GS_PALSAVE).l,a1
         move.w  #16*16-1,d0
@@ -1578,9 +1588,13 @@ gs_begin:
         lea     (GS_FIXSAVE).l,a3
         adda.l  d0,a3
         subq.w  #1,d1
+        moveq   #0,d2                   | byte index
 6:      move.b  (a1),(a3)+              | keep what is there
-        move.b  (a0)+,(a1)              | and put the game's tile in
+        move.w  d2,d3                   | the tiles are stored byteswapped
+        eor.w   #1,d3                   | (NeoGeo Development Wiki, "Logo file")
+        move.b  (a0,d3.w),(a1)          | and put the game's tile in
         addq.l  #2,a1
+        addq.w  #1,d2
         dbra    d1,6b
         move.b  d0,REG_BUSREL_FIX
         clr.b   WIN_BUSY
@@ -1591,8 +1605,21 @@ gb_out: movem.l (sp)+,d0-d3/a0-a3
 gs_end:
         tst.b   GS_ON
         beq     9f
-        movem.l d0-d1/a0-a1,-(sp)
+        movem.l d0-d2/a0-a1,-(sp)
         clr.b   GS_ON
+        | The game's text map still shows its loading screen.  Put back the
+        | map it had before the load, before the tiles and palettes under it
+        | are put back, or the old tiles show through the loading screen map
+        | until the game draws its next screen.  (Observed from outside: the
+        | text map the game finds right after such a load.)
+        move.w  VRAM_MOD,d2
+        move.w  #1,VRAM_MOD
+        move.w  #0x7000,VRAM_ADDR
+        lea     (GS_MAPSAVE).l,a0
+        move.w  #40*32-1,d0
+4:      move.w  (a0)+,VRAM_RW
+        dbra    d0,4b
+        move.w  d2,VRAM_MOD
         lea     (GS_PALSAVE).l,a0
         lea     PALETTES,a1
         move.w  #16*16-1,d0
@@ -1617,7 +1644,7 @@ gs_end:
         dbra    d1,2b
         move.b  d0,REG_BUSREL_FIX
         clr.b   WIN_BUSY
-3:      movem.l (sp)+,d0-d1/a0-a1
+3:      movem.l (sp)+,d0-d2/a0-a1
 9:      rts
 
 | progress bar from LD_DONE / LD_TOTAL
