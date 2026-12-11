@@ -1578,9 +1578,13 @@ gs_begin:
         lea     (GS_FIXSAVE).l,a3
         adda.l  d0,a3
         subq.w  #1,d1
+        moveq   #0,d2                   | byte index
 6:      move.b  (a1),(a3)+              | keep what is there
-        move.b  (a0)+,(a1)              | and put the game's tile in
+        move.w  d2,d3                   | the tiles are stored byteswapped
+        eor.w   #1,d3                   | (NeoGeo Development Wiki, "Logo file")
+        move.b  (a0,d3.w),(a1)          | and put the game's tile in
         addq.l  #2,a1
+        addq.w  #1,d2
         dbra    d1,6b
         move.b  d0,REG_BUSREL_FIX
         clr.b   WIN_BUSY
