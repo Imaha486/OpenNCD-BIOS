@@ -1595,8 +1595,26 @@ gb_out: movem.l (sp)+,d0-d3/a0-a3
 gs_end:
         tst.b   GS_ON
         beq     9f
-        movem.l d0-d1/a0-a1,-(sp)
+        movem.l d0-d2/a0-a1,-(sp)
         clr.b   GS_ON
+        | The game's text map still shows its loading screen.  Blank the
+        | visible part (columns 1-38, rows 2-29) with tile 0xFF before the
+        | tiles and palettes under it are put back, or the old tiles show
+        | through that map until the game draws its next screen.  (Observed
+        | from outside: what the game leaves in VRAM after such a load.)
+        move.w  VRAM_MOD,d2
+        move.w  #1,VRAM_MOD
+        move.w  #0x7000+32+2,d1
+        moveq   #38-1,d0
+4:      move.w  d1,VRAM_ADDR
+        swap    d0
+        move.w  #28-1,d0
+5:      move.w  #0x00FF,VRAM_RW
+        dbra    d0,5b
+        swap    d0
+        add.w   #32,d1
+        dbra    d0,4b
+        move.w  d2,VRAM_MOD
         lea     (GS_PALSAVE).l,a0
         lea     PALETTES,a1
         move.w  #16*16-1,d0
@@ -1621,7 +1639,7 @@ gs_end:
         dbra    d1,2b
         move.b  d0,REG_BUSREL_FIX
         clr.b   WIN_BUSY
-3:      movem.l (sp)+,d0-d1/a0-a1
+3:      movem.l (sp)+,d0-d2/a0-a1
 9:      rts
 
 | progress bar from LD_DONE / LD_TOTAL
